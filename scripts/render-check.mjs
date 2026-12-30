@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Real-browser render & interaction check for GAVEX pages (headless Chrome via CDP, zero dependencies).
-// Usage: node scripts/render-check.mjs [dashboard|published|docs|readme|all]
+// Usage: node scripts/render-check.mjs [dashboard|published|docs|readme|all] [--update-assets]
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -22,7 +22,9 @@ const CHROME_CANDIDATES = [
 const CHROME = CHROME_CANDIDATES.find((p) => existsSync(p));
 if (!CHROME) { console.error('No Chrome found; set CHROME_PATH'); process.exit(2); }
 
-const which = process.argv[2] || 'all';
+const args = process.argv.slice(2);
+const UPDATE_ASSETS = args.includes('--update-assets');
+const which = args.find((a) => !a.startsWith('--')) || 'all';
 if (!['dashboard', 'published', 'docs', 'readme', 'all'].includes(which)) { console.error('Unknown target: ' + which); process.exit(2); }
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const PAGES = {
@@ -158,8 +160,16 @@ async function matrix(c, page, query, variant = '') {
     const g = await c.eval(GEOMETRY);
     const name = `${page}${variant}-${w}-${theme}`;
     await shoot(c, name, w);
-    const brand = await c.eval(`(() => ({ title: document.title, logo: (document.querySelector('.brand b') || document.querySelector('.logo')).innerText.trim(), modes: [...document.querySelectorAll('[data-mode] .mono, .cmdname')].map(el => el.textContent.trim()), legacy: document.body.innerText.split(/[^A-Za-z_]+/).some(word => ['Tri', 'triA', 'triB', 'triAB', 'TRI_FINAL_ACCEPTED'].includes(word)) }))()`);
-    const brandOK = brand.title.startsWith('GAVEX') && brand.logo.startsWith('GAVEX') && JSON.stringify(brand.modes) === JSON.stringify(['gavexA', 'gavexB', 'gavexAB']) && !brand.legacy;
+    const brand = await c.eval(`(() => ({
+      title: document.title,
+      logo: (document.querySelector('.brand b') || document.querySelector('.logo')).innerText.trim(),
+      iconImg: (() => { const img = document.querySelector('.brand img, .logo img'); return img ? { complete: img.complete, w: img.naturalWidth, h: img.naturalHeight, src: img.getAttribute('src') } : null; })(),
+      faviconHref: document.querySelector('link[rel="icon"]')?.getAttribute('href') || '',
+      modes: [...document.querySelectorAll('[data-mode] .mono, .cmdname')].map(el => el.textContent.trim()),
+      legacy: document.body.innerText.split(/[^A-Za-z_]+/).some(word => ['Tri', 'triA', 'triB', 'triAB', 'TRI_FINAL_ACCEPTED'].includes(word))
+    }))()`);
+    const iconOK = !!brand.iconImg && brand.iconImg.complete && brand.iconImg.w === 128 && brand.iconImg.h === 128 && /logo\.png$/.test(brand.iconImg.src || '') && /favicon\.png$/.test(brand.faviconHref);
+    const brandOK = brand.title.startsWith('GAVEX') && brand.logo.startsWith('GAVEX') && iconOK && JSON.stringify(brand.modes) === JSON.stringify(['gavexA', 'gavexB', 'gavexAB']) && !brand.legacy;
     record(page, 'GAVEX visible branding' + variant + ' @' + w + 'px × ' + theme, brandOK, JSON.stringify(brand));
     const ok = brandOK && g.overflow <= 1 && g.offenders.length === 0 && g.sideBars.length === 0 && g.cardOverflow.length === 0 && c.errors.length === 0 && g.theme === theme;
     record(page, `render${variant} ${w}px × ${theme}`, ok, `overflow=${g.overflow}px offenders=${g.offenders.length} sideBars=${g.sideBars.length} cardOverflow=${g.cardOverflow.length} errors=${c.errors.length}` +
@@ -187,11 +197,11 @@ async function dashboardAssets(c) {
     if (!ok) throw new Error('Refusing to publish an invalid ' + theme + ' dashboard capture');
     const shot = await c.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
     const bytes = Buffer.from(shot.data, 'base64');
-    const path = 'docs/assets/dashboard-' + theme + '.png';
-    writeFileSync(join(ROOT, path), bytes);
-    captures.push({ theme, path, width: 1440, height: 1000, sha256: sha256(bytes), ...brand });
+    const outPath = UPDATE_ASSETS ? 'docs/assets/dashboard-' + theme + '.png' : '.verify/dashboard-' + theme + '.png';
+    writeFileSync(join(ROOT, outPath), bytes);
+    captures.push({ theme, path: outPath, updatedTracked: UPDATE_ASSETS, width: 1440, height: 1000, sha256: sha256(bytes), ...brand });
   }
-  writeFileSync(join(OUT, 'dashboard-captures.json'), JSON.stringify({ brand: 'GAVEX', at: new Date().toISOString(), browser: CHROME, source: 'ui/dashboard/index.html', sourceSha256, captures }, null, 2) + '\n');
+  writeFileSync(join(OUT, 'dashboard-captures.json'), JSON.stringify({ brand: 'GAVEX', at: new Date().toISOString(), browser: CHROME, source: 'docs/dashboard/index.html', sourceSha256, captures }, null, 2) + '\n');
 }
 
 async function dashboardInteractions(c) {
@@ -253,8 +263,16 @@ async function docsInteractions(c) {
   record('docs', 'Chinese G-A-V-EX pillars + Gavel philosophy + escalation policy', zhSystem.pillars.length === 4 && zhSystem.pillars.every(text => /[\u4e00-\u9fff]/.test(text)) && zhSystem.philosophy.includes('Gavel 法槌 + Execution 执行') && zhSystem.philosophy.includes('GAVEX_ESCALATED') && zhSystem.title.startsWith('GAVEX'), JSON.stringify(zhSystem));
   const en = await c.eval(`(document.querySelector('#langBtn').click(), {lang: document.documentElement.lang, hero: document.querySelector('h1').innerText})`);
   record('docs', 'language toggle zh → en', zh.startsWith('zh') && en.lang === 'en' && /[A-Za-z]{4,}/.test(en.hero) && !/[\u4e00-\u9fa5]/.test(en.hero), JSON.stringify(en));
-  const enSystem = await c.eval(`({pillars: [...document.querySelectorAll('.pillar h3')].map(el => el.innerText), text: document.querySelector('#pillars').innerText, title: document.title})`);
-  record('docs', 'English G-A-V-EX pillars + Gavel philosophy + terminal tokens', JSON.stringify(enSystem.pillars) === JSON.stringify(['Guarded Write-Scopes', 'Adversarial Cross-Audit', 'Verifier Veto Gates', 'Execution Pipeline']) && enSystem.text.includes('Gavel + Execution') && enSystem.text.includes('GAVEX_FINAL_ACCEPTED') && enSystem.text.includes('GAVEX_ESCALATED') && !/[\u4e00-\u9fff]/.test(enSystem.text) && enSystem.title.includes('Guarded Audit & Verifier-gated Execution'), JSON.stringify(enSystem));
+  const enSystem = await c.eval(`({
+    pillars: [...document.querySelectorAll('.pillar h3')].map(el => el.innerText),
+    text: document.querySelector('#pillars').innerText,
+    philText: document.querySelector('#philosophy').innerText,
+    aliasNodes: [...document.querySelectorAll('#philosophy .en [lang="zh-Hans"]')].map(el => el.innerText.trim()),
+    title: document.title
+  })`);
+  const aliasExact = enSystem.aliasNodes.length === 1 && enSystem.aliasNodes[0] === '三堂会审' && (enSystem.philText.match(/三堂会审/g) || []).length === 1;
+  const enWithoutSingleAlias = enSystem.text.replace('三堂会审', '');
+  record('docs', 'English G-A-V-EX pillars + Gavel philosophy + terminal tokens', JSON.stringify(enSystem.pillars) === JSON.stringify(['Guarded Write-Scopes', 'Adversarial Cross-Audit', 'Verifier Veto Gates', 'Execution Pipeline']) && enSystem.text.includes('Gavel + Execution') && enSystem.text.includes('GAVEX_FINAL_ACCEPTED') && enSystem.text.includes('UNCONDITIONAL_CONSENSUS') && enSystem.text.includes('GAVEX_ESCALATED') && aliasExact && !/[\u4e00-\u9fff]/.test(enWithoutSingleAlias) && enSystem.title.includes('Guarded Audit & Verifier-gated Execution'), JSON.stringify(enSystem));
   const back = await c.eval(`(document.querySelector('#langBtn').click(), {lang: document.documentElement.lang, philosophy: document.querySelector('#philosophy').innerText})`);
   record('docs', 'language roundtrip en → zh preserves philosophy', back.lang === 'zh-CN' && back.philosophy.includes('Gavel 法槌 + Execution 执行'), back.lang);
   await c.eval(`document.querySelector('#langBtn').click()`);

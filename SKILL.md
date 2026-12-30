@@ -25,7 +25,7 @@ metadata:
 | `wait(ids)` | 事件驱动地等待子代理交卷（不忙轮询） | OpenClaw `agents_wait` / `sessions_yield` · Claude Code 并行 `Task` 返回 · 其余平台的 join / await |
 | `run(cmd)` | 在真实环境执行命令并读取退出码 | shell / exec / bash 工具 |
 
-如果平台没有 `spawn`，GAVEX 退化为**单 Agent 串行模式**：同样按 Step 推进、同样必须独立复核（见 §9）。
+如果平台没有 `spawn`，GAVEX 退化为**单 Agent 串行模式**：仍按 Step 推进并以“审验员”身份自我复核，但必须在报告中标注 `degraded: single-agent` 并披露其不等同于独立上下文的物理隔离（见 §9）。
 
 ---
 
@@ -51,7 +51,7 @@ metadata:
 | `gavex <目标>` | **默认 Mode B**（同 `gavexB`） | 已明确目标的受控施工 | 阶梯计划 → 独立验工 → `GAVEX_FINAL_ACCEPTED` |
 | `gavexA <问题>` | **Mode A · 3+1 异构对抗会审** | 疑难 Bug 定位、架构方案抉择、事故复盘 | 带实证探针的共识结论 `UNCONDITIONAL_CONSENSUS` |
 | `gavexB <目标>` | **Mode B · 阶梯门禁并行施工** | 多模块重构、新功能落地、迁移与发布加固 | 逐阶 `STEP_K_VERIFIED_PASS` + 最终 `GAVEX_FINAL_ACCEPTED` |
-| `gavexAB <目标>` | **全套闭环** | 高风险大工程：先会审定方案，再阶梯施工 | 会审共识 → 阶梯计划 → 逐阶验工 → 总验收 |
+| `gavexAB <目标>` | **全套闭环** | 高风险大工程：先会审定方案，再阶梯施工 | 会审共识（`UNCONDITIONAL_CONSENSUS`）→ 阶梯施工 → 总验收（`GAVEX_FINAL_ACCEPTED`） |
 
 可选参数（追加在指令末尾，均有默认值）：
 
@@ -76,7 +76,7 @@ metadata:
 | **Reviewer α/β/γ**（会审席，仅 gavexA） | 3 个不同厂商/特质的模型 | 独立盲审、交叉质询、跑实证探针 | 互相抄结论；无探针证据的断言 |
 | **Arbiter**（仲裁，仅 gavexA） | Main-Agent 兼任 | 汇总分歧、发起补充探针、宣布共识 | 在探针未闭合时宣布共识 |
 
-> **铁律：运动员不能兼裁判。** 写代码的上下文与验代码的上下文必须物理隔离。
+> **铁律：运动员不能兼裁判。** 在具备子代理能力的平台上，写代码的上下文与验代码的上下文必须物理隔离（无子代理平台的降级边界见 §9）。
 
 架构不绑定数字：阶梯为 `Step 1..N`，同阶并行规模为 `2..M`（受 `--max-workers` 和互斥条件约束），不具备并行条件时串行执行；3+1 是 Mode A 的默认会审席位配置。四大支柱是 Guarded Write-Scopes、Adversarial Cross-Audit、Verifier Veto Gates 与 Execution Pipeline，命名哲学见 [README](README.md#为什么叫-gavex设计哲学与命名拆解)。
 

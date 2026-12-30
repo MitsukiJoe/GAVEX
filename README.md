@@ -1,5 +1,7 @@
 # GAVEX
 
+![GAVEX Banner](docs/assets/banner.png)
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 **G**uarded **A**udit & **V**erifier-gated **EX**ecution
@@ -9,6 +11,8 @@
 *Parallel workers build inside guarded scopes. An independent verifier holds the gavel.*
 
 阶梯门禁并行施工 · 异构对抗会审 · 独立守门员验工
+
+**中文名：三堂会审** —— 取多方审视、凭据裁决之意；具体角色与验收边界按所选模式与 [`SKILL.md`](SKILL.md) 执行（详见[命名拆解](#为什么叫-gavex设计哲学与命名拆解)）。
 
 ![Platforms](https://img.shields.io/badge/platforms-OpenClaw%20·%20Claude%20Code%20·%20OpenCode%20·%20Pi%20·%20DSH%20·%20Hermes-3b82f6?style=flat-square)
 ![Modes](https://img.shields.io/badge/modes-gavexA%20·%20gavexB%20·%20gavexAB-8b5cf6?style=flat-square)
@@ -290,7 +294,7 @@ URL 参数：
 | `theme` | `?theme=light` | 强制深 / 浅色 |
 | `replay` | `?replay=0` | 关闭打开页面时的自动回放，直接展示终态 |
 
-![GAVEX dashboard — light, gavexB mode](docs/assets/dashboard-light.png)
+![GAVEX dashboard — light, gavexAB mode](docs/assets/dashboard-light.png)
 
 
 ### GitHub Pages
@@ -327,6 +331,12 @@ GAVEX 发音为 **/ˈɡæv.eks/**，是 **Gavel（法槌）+ Execution（执行�
 
 最后是一个工程师的小偏爱：在标准 QWERTY 键盘上，`g-a-v-e-x` 五个字母全在左手热区，**单手半秒即可盲打呼出**是命名追求的手感，而非对所有用户的测速承诺。从呼出到裁决，名字提醒的始终是同一件事：**并行施工，独立落槌。**
 
+### 4. 中文名「三堂会审」：东西方制衡意象的呼应
+
+如果说英文名 **GAVEX** 取自 **法槌（Gavel）+ 执行（Execution）**，那么中文语境下的文化别名 **「三堂会审」** 表达的是同一条底层治理原则：执行者不能自己审批自己，重大变更需要多方独立审视，并凭可复核证据落槌定案。
+
+这里的“三”只是汉语成语中的联合审议意象，不规定代理人数，也不要求每次调用必须同时跑完所有模式：`gavex` 默认等同于 `gavexB`（受控并行施工 + 独立验工，终态 `GAVEX_FINAL_ACCEPTED`）；`gavexA` 仅执行异构对抗会审（终态 `UNCONDITIONAL_CONSENSUS`）；`gavexAB` 才串联两者闭环；无子代理能力的平台则按规范降级为 `degraded: single-agent`。任何协议细节冲突一律以 [`SKILL.md`](SKILL.md) 为唯一权威源。
+
 ---
 
 ## 仓库结构
@@ -340,7 +350,7 @@ GAVEX/
 │   ├── index.html           # 官方展示主页
 │   ├── dashboard/
 │   │   └── index.html       # 单文件零依赖可交互实时看板
-│   └── assets/              # 看板深浅双主题预览图
+│   └── assets/              # 官网/看板图标、横幅与深浅双主题预览图
 └── scripts/
     ├── validate.mjs         # 静态结构与协议完整性校验脚本
     └── render-check.mjs     # 多视口渲染与交互回归校验脚本

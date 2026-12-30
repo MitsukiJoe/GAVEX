@@ -45,10 +45,10 @@
 
 | 指令 | 执行路径 | 完成条件 |
 | --- | --- | --- |
-| `gavex <目标>` | 默认等同于 `gavexB` | 逐阶通过并完成总验收 |
+| `gavex <目标>` | 默认等同于 `gavexB` | 逐阶通过并签发 `GAVEX_FINAL_ACCEPTED` |
 | `gavexA <问题>` | 多模型盲审 → 匿名交叉质询 → 实证探针闭合 | `UNCONDITIONAL_CONSENSUS` |
 | `gavexB <目标>` | Step 0 规划 → Step 1..N → Final | `GAVEX_FINAL_ACCEPTED` |
-| `gavexAB <目标>` | 先 Mode A 达成共识，再以结论驱动 Mode B Step 0 | 共识、逐阶门禁与总验收全部闭合 |
+| `gavexAB <目标>` | 先 Mode A 达成共识，再以结论驱动 Mode B Step 0 | 共识（`UNCONDITIONAL_CONSENSUS`）与总验收（`GAVEX_FINAL_ACCEPTED`）全部闭合 |
 
 Mode A 默认 3 席异构 Reviewer + 1 名 Arbiter；它不限制阶梯数或 Worker 数。若会审未闭合，不得假借“全套模式”直接开工。`--dry` 只输出阶梯计划与 Write-Scope 矩阵，不派出 Worker。
 
@@ -63,7 +63,7 @@ Mode A 默认 3 席异构 Reviewer + 1 名 Arbiter；它不限制阶梯数或 Wo
 | V | Verifier Veto Gates | `Verifier K` 为全新上下文、全仓只读；不得是本阶 Worker，G1–G4 任一失败即可否决 |
 | EX | Execution Pipeline | `Step 1 → Step N` 棘轮解锁；无 `STEP_K_VERIFIED_PASS` 不得启动下一阶 |
 
-阶梯为 `Step 1..N`，同阶并行规模可为 `2..M`，独立任务不足时串行。恒定的是**施工与验工的物理隔离**、**互斥写域**与**逐阶互锁**，不是参与人数。法槌意象与完整命名拆解见 [README · 为什么叫 GAVEX](README.md#为什么叫-gavex设计哲学与命名拆解)。
+阶梯为 `Step 1..N`，同阶并行规模可为 `2..M`，独立任务不足时串行。在支持子代理的平台上，恒定的是**施工与验工的物理隔离**、**互斥写域**与**逐阶互锁**，不是参与人数（无子代理平台的降级边界见 §6）。法槌意象与完整命名拆解见 [README · 为什么叫 GAVEX](README.md#为什么叫-gavex设计哲学与命名拆解)。
 
 ---
 
@@ -78,7 +78,7 @@ Mode A 默认 3 席异构 Reviewer + 1 名 Arbiter；它不限制阶梯数或 Wo
 
 1. **Step 0 锁定**：落盘阶梯目标、依赖、逐条验收探针与 Write-Scope 矩阵；展开 glob 并检查同阶交集。共享 lockfile、路由总表、迁移序号目录等只归属一个 Worker；存在本阶读后写依赖就拆到下一阶。
 2. **本阶并行**：批量派出互不冲突的 Worker，立刻记录 `runId / sessionKey / Write-Scope`。按 spawn 回执使用事件通知或显式结果收集，禁止忙轮询。
-3. **Watchdog**：默认 `--patrol=5m`，仅查看落盘与输出；连续两次无进展即 steer 收拢，提交已有成果与阻塞证据。发现越界先停止受影响派工、核对归属并记账，不能覆盖他人的有效改动。
+3. **Watchdog**：默认 `--patrol=5m`，仅查看落盘与输出；连续两次无进展即 steer 收拢，提交已有成果与阻塞证据。发现越界立即 steer 回滚越界文件并记入台账（Verifier 必查）；若属 Write-Scope 设计冲突，则停止受影响派工、核对归属并更新台账，不能覆盖他人的有效改动。
 4. **独立验工**：全员交卷后唤醒 `Verifier K`，记录每条命令、真实退出码与关键输出。G1 真实入口；G2 涉及 UI 时三视口 × 深浅色真实渲染；G3 涉及配置/数据时先 dry-run 与快照比对；G4 原始需求逐条映射。门禁不适用须明示理由。
 5. **打回重修**：`STEP_K_REJECTED` 必须标出缺陷、违反门禁与归属 Worker K-X；定点返工不扩大 Write-Scope。重修后由全新上下文 Verifier 全量重跑全部探针、G1–G4 与前序回归，不只验被修项。
 6. **解锁或升级**：`STEP_K_VERIFIED_PASS` 才解锁下一阶；默认 `--max-rework=3`，重修超限或范围冲突无法自决则签发 `GAVEX_ESCALATED` 并把证据交给用户。全部阶梯通过仍须从真实入口全链路总验收。
